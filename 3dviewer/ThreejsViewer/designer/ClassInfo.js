@@ -1,4 +1,4 @@
-define(["brease"], function({core:{designer:{BaseWidget:{ClassInfo:s}}}}, e) {const classInfo={meta:{className:"widgets.3dviewer.ThreejsViewer",parents:["*"],children:[],inheritance:["widgets.3dviewer.ThreejsViewer","brease.core.BaseWidget"],creator:"304d7ca4172970fc3aa5dbc694517cce",eventBindingApi:function (w) {
+define(["brease"], function({core:{designer:{BaseWidget:{ClassInfo:s}}}}, e) {const classInfo={meta:{className:"widgets.3dviewer.ThreejsViewer",parents:["*"],children:[],inheritance:["widgets.3dviewer.ThreejsViewer","brease.core.BaseWidget"],creator:"ab039f1fcbe2d02018dbdeb4763fcd17",eventBindingApi:function (w) {
 function a(e, f) { w.addServerEventListener(e, f); }
 function c(...args) { const [{ action: a }] = args.slice(-1); return w[a](...args); }
 return {

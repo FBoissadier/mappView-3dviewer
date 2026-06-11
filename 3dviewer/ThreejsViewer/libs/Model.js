@@ -1,10 +1,9 @@
+"use strict";
 define([
     "brease",
     "widgets/3dviewer/common/libs/three.amd.min",
-    "widgets/3dviewer/FileManager/FileManager",
-], function (brease, THREE, FileManager) {
-
-    "use strict";
+    "widgets",
+], function (brease, THREE, {brease: { FileManager }}) {
     
     /**
      * @class widgets.3dviewer.ThreejsViewer.libs.Model
@@ -52,6 +51,9 @@ define([
         this.init();
 
         this.fileManager = FileManager.createWidget(this.widget.elem.id);
+        
+        this._addOnChunkFunctionsToFileManager();
+
         this.fileManager.onChunk(this.widget.elem.id, (chunk) => {
             this.fileTotalReaded += chunk.bytesRead;
             this.widget._utils.updateLoadingScreen(
@@ -324,6 +326,55 @@ define([
             this.widget._renderer._controls.target.copy(center);
             this.widget._renderer._controls.update();
         }
+    };
+
+    p._addOnChunkFunctionsToFileManager = function () {
+        this.fileManager._loadingChunks = function (telegram) {
+            if (this.data[telegram.parameter.elemId].path !== telegram.parameter.Path) return;
+            
+            // Store the current chunk data
+            const currentChunk = telegram.parameter.Encoding === 'BINARY' 
+                ? this._decodeHEX(telegram.data.Content) 
+                : telegram.data.Content;
+            
+            // Check if there's a chunk callback registered for this widget
+            if (this.promises[telegram.parameter.elemId].Load.chunkCallback) {
+                try {
+                    // Call the chunk callback with the current chunk data
+                    this.promises[telegram.parameter.elemId].Load.chunkCallback({
+                        data: currentChunk,
+                        bytesRead: telegram.data.BytesRead,
+                        offset: telegram.parameter.Offset,
+                        isFinal: telegram.data.Eof
+                    });
+                } catch (e) {
+                    console.error('Chunk callback error:', e);
+                }
+            }
+            
+            if (!telegram.data.Eof) {
+                this.data[telegram.parameter.elemId].data += telegram.data.Content;
+                this._load(telegram.parameter.elemId,
+                    telegram.parameter.Path,
+                    telegram.parameter.Flags,
+                    telegram.parameter.Encoding,
+                    this.chunkSize,
+                    telegram.parameter.Offset + telegram.data.BytesRead);
+            } else {
+                this.data[telegram.parameter.elemId].data += telegram.data.Content;
+                if (telegram.parameter.Encoding === 'BINARY') {
+                    this.data[telegram.parameter.elemId].data = this._decodeHEX(this.data[telegram.parameter.elemId].data);
+                }
+                this._handlePromise(this.data[telegram.parameter.elemId].data, telegram.parameter.elemId, telegram.methodID, 'resolve');
+                delete this.data[telegram.parameter.elemId];
+            }
+        };
+        this.fileManager.onChunk = function (elemId, callback) {
+            if (!this.promises[elemId]) {
+                this.addPromises(elemId);
+            }
+            this.promises[elemId].Load.chunkCallback = callback;
+        };
     };
 
     return Model;
