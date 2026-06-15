@@ -8,9 +8,6 @@
 		<Dependencies>
 			<Files>
 				<File>brease.js</File>
-				<File>widgets/3dviewer/common/libs/three.amd.min.js</File>
-				<File>widgets/3dviewer/common/libs/OrbitControls.amd.min.js</File>
-				<File>widgets/3dviewer/ThreejsViewer/libs/config/EditorHandles.js</File>
 				<File>./libs/Renderer.js</File>
 				<File>./libs/Model.js</File>
 				<File>./libs/Controller.js</File>
@@ -23,7 +20,7 @@
 			</Folders>
 			<Widgets>
 				<Widget>widgets.3dviewer.ThreejsViewer</Widget>
-				<Widget>widgets.3dviewer.FileManager</Widget>
+				<Widget>widgets.brease.FileManager</Widget>
 			</Widgets>
 		</Dependencies>
 		<Categories>
@@ -44,6 +41,10 @@
 		<Methods>
 			<Method name="Focus" read="false">
 				<Description>Sets focus on the widget element, if it can be focused and keyboardOperation=true</Description>
+			</Method>
+			<Method name="GetSceneFilePath" read="true">
+				<Description>Get the current scene file path.</Description>
+				<Result type="String"/>
 			</Method>
 			<Method name="GetSceneLoaded" read="true">
 				<Description>Get the current state of the scene loaded property.</Description>
@@ -68,6 +69,14 @@
 				<Description>Sets the state of property &quot;enable&quot;</Description>
 				<Arguments>
 					<Argument name="value" type="Boolean" index="0" required="true"/>
+				</Arguments>
+			</Method>
+			<Method name="SetSceneFilePath" read="false">
+				<Description>Set the scene file path at runtime. The current scene is cleaned up and the new scene is loaded.</Description>
+				<Arguments>
+					<Argument name="value" type="String" index="0" required="true">
+						<Description>- Path to the new scene file</Description>
+					</Argument>
 				</Arguments>
 			</Method>
 			<Method name="SetStyle" read="false">
@@ -146,6 +155,14 @@
 			<Event name="FocusOut">
 				<Description>Fired when the widgets lost focus</Description>
 			</Event>
+			<Event name="SceneFilePathChanged">
+				<Description>Triggered when the scene file path is changed.</Description>
+				<Arguments>
+					<Argument name="value" type="String" index="0" required="true">
+						<Description>- The new scene file path.</Description>
+					</Argument>
+				</Arguments>
+			</Event>
 			<Event name="SceneLoaded">
 				<Description>Triggered when the scene is loaded.</Description>
 			</Event>
@@ -186,7 +203,12 @@
 				<Description>restricts visibility to users, which have given roles</Description>
 			</Property>
 			<Property name="sceneFilePath" type="String" initOnly="false" localizable="false" editableBinding="false" readOnly="false" required="false" projectable="true" category="Behavior" defaultValue="">
-				<Description>Path to the scene file to be loaded.</Description>
+				<Description>Path to the scene file to be loaded.
+Two loading modes are supported, selected automatically based on the path:
+- Media folder: use a path starting with &apos;Media/&apos; or &apos;/Media&apos; (e.g. &apos;Media/scenes/myScene.json&apos;).
+  The file is fetched directly from the project Media folder via HTTP.
+- FileManager: use any other path (e.g. &apos;/USER/scenes/myScene.json&apos;).
+  The file is loaded through the B&amp;R FileManager service.				</Description>
 			</Property>
 			<Property name="sceneLoaded" type="Boolean" initOnly="false" localizable="false" editableBinding="false" readOnly="true" required="false" projectable="false" category="Behavior" defaultValue="false">
 				<Description>Boolean value to indicate if the scene is loaded.

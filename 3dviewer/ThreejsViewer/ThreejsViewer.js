@@ -1,10 +1,6 @@
 "use strict";
 define([
     "brease",
-    "widgets/3dviewer/common/libs/three.amd.min",
-    "widgets/3dviewer/common/libs/OrbitControls.amd.min",
-    "widgets/3dviewer/ThreejsViewer/libs/config/EditorHandles",
-    "widgets/3dviewer/FileManager/FileManager",
     "./libs/Renderer",
     "./libs/Model",
     "./libs/Controller",
@@ -21,10 +17,6 @@ define([
         services: { logger },
         enum: { Enum },
     },
-    THREE,
-    OrbitControls,
-    EditorHandles,
-    FileManager,
     Renderer,
     Model,
     Controller,
@@ -41,7 +33,7 @@ define([
      * This widget is a 3d viewer based on three.js.
      * It can be used to visualize 3D models and interact with them.
      * @extends brease.core.BaseWidget
-     * @requires widgets.3dviewer.FileManager
+     * @requires widgets.brease.FileManager
      *
      * @iatMeta category:Category
      * Numeric
@@ -57,6 +49,11 @@ define([
      * @iatCategory Behavior
      * @bindable
      * Path to the scene file to be loaded.
+     * Two loading modes are supported, selected automatically based on the path:
+     * - Media folder: use a path starting with 'Media/' or '/Media' (e.g. 'Media/scenes/myScene.json').
+     *   The file is fetched directly from the project Media folder via HTTP.
+     * - FileManager: use any other path (e.g. '/USER/scenes/myScene.json').
+     *   The file is loaded through the B&R FileManager service.
      */
 
     /**
@@ -234,6 +231,57 @@ define([
     };
 
     /**
+     * @method setSceneFilePath
+     * @iatStudioExposed
+     * Set the scene file path at runtime. The current scene is cleaned up and the new scene is loaded.
+     * @param {String} value - Path to the new scene file
+     */
+    p.setSceneFilePath = function (value) {
+        // Do not allow changing the scene file path in edit mode
+        if (breaseConfig.editMode) return;
+
+        if (this.settings.sceneFilePath === value) return;
+
+        this.settings.sceneFilePath = value;
+        this.setSceneLoaded(false);
+    this._fireSceneFilePathChanged(value);
+
+    // Stop animation loop and clear scripts
+        this._controller.resetScene();
+
+        // Dispose current scene objects and reset camera
+        this._model.clearScene();
+
+        if (!value) {
+            this._utils.showNoSceneMessage();
+            return;
+        }
+
+        this._model
+            .loadSceneFromPath(value)
+            .catch((error) => {
+                console.error("Error loading scene:", error);
+            })
+            .then(() => {
+                if (this.settings.autoPlay) {
+                    this._controller.play();
+                } else {
+                    this._controller.animate();
+                }
+            });
+    };
+
+    /**
+     * @method getSceneFilePath
+     * @iatStudioExposed
+     * Get the current scene file path.
+     * @return {String}
+     */
+    p.getSceneFilePath = function () {
+        return this.settings.sceneFilePath;
+    };
+
+    /**
      * @method _onWindowResize
      * @private
      * This method is called by the content editor to handle window resize events.
@@ -276,6 +324,23 @@ define([
          * Triggered when the scene is loaded.
          */
         this.dispatchServerEvent("SceneLoaded", {});
+    };
+
+    /**
+     * @method _fireSceneFilePathChanged
+     * @private
+     * This method is called when the scene file path is changed.
+     * It triggers the SceneFilePathChanged event.
+     * @param {String} value - The new scene file path.
+     **/
+    p._fireSceneFilePathChanged = function (value) {
+        /**
+         * @event SceneFilePathChanged
+         * @iatStudioExposed
+         * Triggered when the scene file path is changed.
+         * @param {String} value - The new scene file path.
+         */
+        this.dispatchServerEvent("SceneFilePathChanged", { value: value });
     };
 
     /**

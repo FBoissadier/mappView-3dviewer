@@ -64,6 +64,10 @@ define([
         this.widget._renderer.init();
 
         // Load initial scene if path is provided
+        if (!this.widget.settings.sceneFilePath) {
+            this.widget._utils.showNoSceneMessage();
+        }
+
         if (this.widget.settings.sceneFilePath) {
             this.loadSceneFromPath(this.widget.settings.sceneFilePath)
                 .catch((error) => {
@@ -109,7 +113,26 @@ define([
      */
     p._startLoadingSequence = function (filePath) {
         const self = this;
+        self.widget._utils.hideNoSceneMessage();
         self.widget._utils.showLoadingScreen();
+
+        const useMediaFetch = filePath.startsWith("Media/") || filePath.startsWith("/Media");
+
+        if (useMediaFetch) {
+            self.widget._utils.updateLoadingScreen(0, "Reading scene file...");
+            return self._fetchSceneFileInChunks(filePath)
+                .then((sceneData) => {
+                    self.widget._utils.updateLoadingScreen(0, "Load scene file...");
+                    self.load(sceneData);
+                    self.widget._utils.hideLoadingScreen();
+                    self.widget._loading = false;
+                })
+                .catch((error) => {
+                    self.widget._loading = false;
+                    throw error;
+                });
+        }
+
         self.widget._utils.updateLoadingScreen(0, "Browse for file...");
         const folderPath = filePath.substring(0, filePath.lastIndexOf("/") + 1);
 
@@ -123,6 +146,99 @@ define([
             })
             .catch((error) => {
                 self.widget._loading = false;
+            });
+    };
+
+    /**
+     * @method onFetchChunk
+     * Register callback for fetch stream chunks (Media path)
+     * @param {Function} callback - Called with chunk metadata/data
+     */
+    p.onFetchChunk = function (callback) {
+        this._onFetchChunk = callback;
+    };
+
+    /**
+     * @method _fetchSceneFileInChunks
+     * Internal: Stream scene file from fetch when available
+     * @param {String} filePath - Path to the scene file
+     * @return {Promise<Object>} Promise resolving to parsed scene JSON
+     */
+    p._fetchSceneFileInChunks = function (filePath) {
+        const self = this;
+
+        return fetch(filePath)
+            .then((response) => {
+                if (!response.ok) {
+                    throw new Error("Failed to fetch file: " + filePath);
+                }
+
+                const contentLength = Number(response.headers.get("content-length")) || 0;
+                self.fileSize = contentLength > 0 ? contentLength : 0;
+                self.fileTotalReaded = 0;
+
+                // Fallback for environments without stream reader support.
+                if (!response.body || typeof response.body.getReader !== "function") {
+                    self.widget._utils.updateLoadingScreen(0, "Parsing scene file...");
+                    return response.text().then((rawText) => JSON.parse(rawText));
+                }
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let rawText = "";
+
+                const readNextChunk = function () {
+                    return reader.read().then(({ done, value }) => {
+                        if (done) {
+                            rawText += decoder.decode();
+                            self.widget._utils.updateLoadingScreen(0, "Parsing scene file...");
+                            return JSON.parse(rawText);
+                        }
+
+                        rawText += decoder.decode(value, { stream: true });
+                        self.fileTotalReaded += value.byteLength;
+
+                        if (self.fileSize > 0) {
+                            self.widget._utils.updateLoadingScreen(
+                                self.fileTotalReaded / self.fileSize,
+                                "Reading scene file..."
+                            );
+                        }
+
+                        if (typeof self._onFetchChunk === "function") {
+                            try {
+                                self._onFetchChunk({
+                                    data: value,
+                                    bytesRead: value.byteLength,
+                                    totalRead: self.fileTotalReaded,
+                                    totalSize: self.fileSize,
+                                    isFinal: false,
+                                });
+                            } catch (e) {
+                                console.error("Fetch chunk callback error:", e);
+                            }
+                        }
+
+                        return readNextChunk();
+                    });
+                };
+
+                return readNextChunk().then((sceneData) => {
+                    if (typeof self._onFetchChunk === "function") {
+                        try {
+                            self._onFetchChunk({
+                                data: null,
+                                bytesRead: 0,
+                                totalRead: self.fileTotalReaded,
+                                totalSize: self.fileSize,
+                                isFinal: true,
+                            });
+                        } catch (e) {
+                            console.error("Fetch chunk callback error:", e);
+                        }
+                    }
+                    return sceneData;
+                });
             });
     };
 
@@ -242,6 +358,38 @@ define([
     };
 
     /**
+     * @method clearScene
+     * Dispose all objects in the current scene and reset scene and camera to initial state.
+     * Called before loading a new scene.
+     */
+    p.clearScene = function () {
+        if (this._scene) {
+            this._scene.traverse(function (obj) {
+                if (obj.geometry) obj.geometry.dispose();
+                if (obj.material) {
+                    if (Array.isArray(obj.material)) {
+                        obj.material.forEach(function (m) { m.dispose(); });
+                    } else {
+                        obj.material.dispose();
+                    }
+                }
+            });
+            this._scene = new THREE.Scene();
+        }
+
+        this._camera = new THREE.PerspectiveCamera(
+            75,
+            this.widget._container.width() / this.widget._container.height(),
+            0.1,
+            1000
+        );
+        this._camera.position.z = 5;
+
+        this.fileSize = 0;
+        this.fileTotalReaded = 0;
+    };
+
+    /**
      * @method load
      * Load scene from JSON data
      * @param {Object} json - Scene data in JSON format
@@ -338,10 +486,10 @@ define([
                 : telegram.data.Content;
             
             // Check if there's a chunk callback registered for this widget
-            if (this.promises[telegram.parameter.elemId].Load.chunkCallback) {
+            if (this.chunkCallbacks && this.chunkCallbacks[telegram.parameter.elemId]) {
                 try {
                     // Call the chunk callback with the current chunk data
-                    this.promises[telegram.parameter.elemId].Load.chunkCallback({
+                    this.chunkCallbacks[telegram.parameter.elemId]({
                         data: currentChunk,
                         bytesRead: telegram.data.BytesRead,
                         offset: telegram.parameter.Offset,
@@ -369,11 +517,12 @@ define([
                 delete this.data[telegram.parameter.elemId];
             }
         };
+
         this.fileManager.onChunk = function (elemId, callback) {
-            if (!this.promises[elemId]) {
-                this.addPromises(elemId);
+            if (!this.chunkCallbacks) {
+                this.chunkCallbacks = {};
             }
-            this.promises[elemId].Load.chunkCallback = callback;
+            this.chunkCallbacks[elemId] = callback;
         };
     };
 

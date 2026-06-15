@@ -164,5 +164,70 @@ define(["brease"], function (brease) {
         }
     };
 
+    /**
+     * @method showNoSceneMessage
+     * Display a persistent informational overlay when no scene file path is set.
+     */
+    p.showNoSceneMessage = function () {
+        this.hideNoSceneMessage();
+
+        this._infoOverlay = $(`
+            <div class="threejs-no-scene">
+                <div class="no-scene-icon">&#9776;</div>
+                <div class="no-scene-title">No scene loaded</div>
+                <div class="no-scene-details">Set a <em>sceneFilePath</em> to load a 3D scene.</div>
+            </div>
+        `);
+
+        this._infoOverlay.css({
+            position: "absolute",
+            top: 0,
+            left: 0,
+            width: "100%",
+            height: "100%",
+            backgroundColor: "rgba(30, 30, 30, 0.85)",
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "center",
+            alignItems: "center",
+            zIndex: 999,
+            color: "#cccccc",
+            fontFamily: "Arial, sans-serif",
+            pointerEvents: "none",
+        });
+
+        this._infoOverlay.find(".no-scene-icon").css({
+            fontSize: "48px",
+            marginBottom: "16px",
+            opacity: "0.5",
+        });
+
+        this._infoOverlay.find(".no-scene-title").css({
+            fontSize: "20px",
+            fontWeight: "bold",
+            marginBottom: "8px",
+        });
+
+        this._infoOverlay.find(".no-scene-details").css({
+            fontSize: "13px",
+            opacity: "0.7",
+            textAlign: "center",
+            maxWidth: "80%",
+        });
+
+        this.widget._container.css("position", "relative").append(this._infoOverlay);
+    };
+
+    /**
+     * @method hideNoSceneMessage
+     * Remove the "no scene" informational overlay.
+     */
+    p.hideNoSceneMessage = function () {
+        if (this._infoOverlay) {
+            this._infoOverlay.remove();
+            this._infoOverlay = null;
+        }
+    };
+
     return Utils;
 });

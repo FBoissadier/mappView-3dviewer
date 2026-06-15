@@ -169,6 +169,29 @@ define(["brease", "widgets/3dviewer/common/libs/three.amd.min"], function (
     };
 
     /**
+     * @method resetScene
+     * Stop animation loop and clear all scripts, events and animations.
+     * Called before loading a new scene.
+     */
+    p.resetScene = function () {
+        if (this.widget._playing) {
+            this.stop();
+        } else {
+            cancelAnimationFrame(this._animationFrameId);
+        }
+
+        // Clear all script event handlers
+        for (var eventKey in this._events) {
+            this._events[eventKey] = [];
+        }
+
+        this._namedScripts = {};
+        this._activeScripts = {};
+        this._activeAnimations = {};
+        this._transformQueue = [];
+    };
+
+    /**
      * @method _onKeyDown
      * Handle keydown event
      * @param {Object} event - Key event

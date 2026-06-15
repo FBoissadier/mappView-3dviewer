@@ -6,6 +6,11 @@ interface widgets_3dviewer_ThreejsViewer{
         focus(): void;
 
         /**
+        * Get the current scene file path.
+        */
+        getSceneFilePath(): string;
+
+        /**
         * Get the current state of the scene loaded property.
         */
         getSceneLoaded(): boolean;
@@ -29,6 +34,11 @@ interface widgets_3dviewer_ThreejsViewer{
         * Sets the state of property "enable"
         */
         setEnable(value: boolean): void;
+
+        /**
+        * Set the scene file path at runtime. The current scene is cleaned up and the new scene is loaded.
+        */
+        setSceneFilePath(value: string): void;
 
         /**
         * 
@@ -84,6 +94,11 @@ interface widgets_3dviewer_ThreejsViewer{
         * Fired when the widgets lost focus
         */
         focusOut(handler: () => void):void;
+
+        /**
+        * Triggered when the scene file path is changed.
+        */
+        sceneFilePathChanged(handler: (e: { detail: { value: string } }) => void):void;
 
         /**
         * Triggered when the scene is loaded.

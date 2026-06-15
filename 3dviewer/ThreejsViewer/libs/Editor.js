@@ -38,14 +38,15 @@ define([
         // Set the scene file path to a mock value for editor mode
         this.getSampleFile().then((json) => {
             self.widget._model.load(json);
+            if (this.widget.settings.autoPlay === true) {
+                this.widget._controller.playScript("Orbit");
+            }else{
+                this.widget._controller.animate();
+            }
         });
 
         
-        if (this.widget.settings.autoPlay === true) {
-            this.widget._controller.play();
-        }else{
-            this.widget._controller.animate();
-        }
+        
     };
 
     p.getSampleFile = function () {
